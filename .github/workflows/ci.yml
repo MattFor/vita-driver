@@ -58,8 +58,8 @@ jobs:
 
       - name: Shell
         run: |
-          set -- install .github/bump-version packaging/licenses packaging/stage packaging/package \
-            packaging/runit/vitad/run packaging/runit/vitad/finish
+          set -- install .github/bump-version .github/recipe-checksums packaging/licenses packaging/stage \
+            packaging/package packaging/runit/vitad/run packaging/runit/vitad/finish
           shellcheck "$@"
           shfmt -d -i 4 -ci -bn "$@"
 
