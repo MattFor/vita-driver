@@ -2,7 +2,7 @@
 # For self-builds: copy to srcpkgs/vita-driver/template in a void-packages checkout, run
 # `xgensum -i srcpkgs/vita-driver/template`, then `./xbps-src pkg vita-driver`. Not submitted to void-packages.
 pkgname=vita-driver
-version=0.0.0
+version=1.0.0
 revision=1
 build_style=cargo
 make_install_args="--path crates/vita-driver-cli"

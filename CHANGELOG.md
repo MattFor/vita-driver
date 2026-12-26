@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.0] - 20:57 CET 26-12-2026
 
 Tested on Linux. With one real console over Wi-Fi: files, input, screenshots and the drive. With a simulated one:
 packages, the start of applications and USB. On macOS 15 and Windows 11, everything ran only with a simulated one.
@@ -20,3 +20,5 @@ packages, the start of applications and USB. On macOS 15 and Windows 11, everyth
 - `vita doctor`, which checks the connection step by step and tells what to do next.
 - The libraries `vita-link` (connection, files, commands), `vita-formats` (file formats) and `vita-fs` (the drive).
 - An install script, a udev rule, and package recipes for Debian, Fedora, openSUSE, Arch, Void, Alpine and Nix.
+
+[1.0.0]: https://github.com/MattFor/vita-driver/releases/tag/v1.0.0
