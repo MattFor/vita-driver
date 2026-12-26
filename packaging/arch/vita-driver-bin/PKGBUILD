@@ -16,8 +16,8 @@ conflicts=("$_pkgname")
 backup=(etc/xdg/autostart/vitad.desktop)
 source_x86_64=("$url/releases/download/v$pkgver/$_pkgname-x86_64-unknown-linux-musl-v$pkgver.tar.gz")
 source_aarch64=("$url/releases/download/v$pkgver/$_pkgname-aarch64-unknown-linux-musl-v$pkgver.tar.gz")
-sha256sums_x86_64=('b311d2dca76f3b7e6563045d55f7e7ea94979058b0b033439c98d0b3051e928c')
-sha256sums_aarch64=('3f6884d7b0d8ea7473dd77f00dd8d4529529d3b3102ad6df21bb6a720ad7802c')
+sha256sums_x86_64=('a5138be862bc944ed544285fa4055f544b16ceea0206de4e84cba53e13d3777b')
+sha256sums_aarch64=('a967dfd1066ac66568dcaf8ade2af525b9f98b59aa9900ebf1f662cfca06334a')
 
 package() {
   cd "$_pkgname-$CARCH-unknown-linux-musl-v$pkgver"

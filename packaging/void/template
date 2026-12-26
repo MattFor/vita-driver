@@ -12,7 +12,7 @@ maintainer="MattFor <mattfor@relaxy.xyz>"
 license="MIT"
 homepage="https://github.com/MattFor/vita-driver"
 distfiles="https://github.com/MattFor/vita-driver/archive/refs/tags/v${version}.tar.gz"
-checksum=ccb27d4b7bef46a4ce84978713c74bb12a8b490fc1572b2515c87b055417686f
+checksum=c7ac30b4894f37005676b90b50fb8720608e45cd286eea5d0bf5a6dc94d754e1
 
 # The other files come from packaging/stage, as in every package of the driver.
 post_install() {
