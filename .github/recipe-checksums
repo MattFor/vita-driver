@@ -1,0 +1,20 @@
+#!/bin/sh
+# Run after a release: write the checksums of its files into the distribution recipes.
+set -eu
+cd "$(dirname "$0")/../packaging"
+v=$(sed -n 's/^pkgver=//p' alpine/APKBUILD)
+url=https://github.com/MattFor/vita-driver
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+curl -fsSL -o "$tmp/source" "$url/archive/refs/tags/v$v.tar.gz"
+curl -fsSL -o "$tmp/sums" "$url/releases/download/v$v/SHA256SUMS"
+sha256=$(sha256sum "$tmp/source" | cut -d ' ' -f 1)
+sed -i "s/^checksum=.*/checksum=$sha256/" void/template
+sed -i "s/^sha256sums=.*/sha256sums=('$sha256')/" arch/vita-driver/PKGBUILD
+for arch in x86_64 aarch64; do
+    sum=$(sed -n "s/  vita-driver-$arch-unknown-linux-musl-v$v\.tar\.gz$//p" "$tmp/sums")
+    [ ${#sum} = 64 ]
+    sed -i "s/^sha256sums_$arch=.*/sha256sums_$arch=('$sum')/" arch/vita-driver-bin/PKGBUILD
+done
+sed -i '/^sha512sums="$/,/^"$/d' alpine/APKBUILD
+printf 'sha512sums="\n%s  vita-driver-%s.tar.gz\n"\n' "$(sha512sum "$tmp/source" | cut -d ' ' -f 1)" "$v" >>alpine/APKBUILD

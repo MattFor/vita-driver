@@ -57,6 +57,8 @@ cargo semver-checks --workspace --exclude vita-driver-cli --release-type minor
 
 `release.yml` runs the same check and stops the release when it fails.
 
+After a release, run `.github/recipe-checksums` and commit the recipes: they name the checksums of its files.
+
 To rehearse a release, run `release.yml` by hand (Actions ▸ Release ▸ Run workflow): it builds everything and publishes
 nothing.
 

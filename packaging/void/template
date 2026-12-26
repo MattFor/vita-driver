@@ -1,6 +1,6 @@
 # Template file for 'vita-driver'
-# For self-builds: copy to srcpkgs/vita-driver/template in a void-packages checkout, run
-# `xgensum -i srcpkgs/vita-driver/template`, then `./xbps-src pkg vita-driver`. Not submitted to void-packages.
+# For self-builds: copy to srcpkgs/vita-driver/template in a void-packages checkout, then run
+# `./xbps-src pkg vita-driver`. Not submitted to void-packages.
 pkgname=vita-driver
 version=1.0.0
 revision=1
@@ -12,7 +12,7 @@ maintainer="MattFor <mattfor@relaxy.xyz>"
 license="MIT"
 homepage="https://github.com/MattFor/vita-driver"
 distfiles="https://github.com/MattFor/vita-driver/archive/refs/tags/v${version}.tar.gz"
-checksum=0000000000000000000000000000000000000000000000000000000000000000
+checksum=ccb27d4b7bef46a4ce84978713c74bb12a8b490fc1572b2515c87b055417686f
 
 # The other files come from packaging/stage, as in every package of the driver.
 post_install() {

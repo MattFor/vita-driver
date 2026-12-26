@@ -10,7 +10,7 @@ depends=(fuse3 gcc-libs glibc)
 makedepends=(cargo)
 backup=(etc/xdg/autostart/vitad.desktop)
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('ccb27d4b7bef46a4ce84978713c74bb12a8b490fc1572b2515c87b055417686f')
 
 prepare() {
   cd "$pkgname-$pkgver"

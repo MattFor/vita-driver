@@ -31,4 +31,6 @@ package() {
 	packaging/stage "$pkgdir" /usr target/release
 }
 
-# `abuild checksum` writes sha512sums once the release tarball exists.
+sha512sums="
+e2d92cf41bbb3c8d6d396a73b281ac57c202347f8b015d36e65487371291ba3c2cf347f3f214e19a603c3f94a069c8805e88ec03f2b11e13ee1b0846142bff12  vita-driver-1.0.0.tar.gz
+"
