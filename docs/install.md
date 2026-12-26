@@ -27,6 +27,9 @@ udev rule with `sudo`. It never overwrites a file that it did not install.
 With a per-user runit folder, such as Void's `runsvdir` over `~/service`, copy the service:
 `cp -R packaging/runit/vitad ~/service/`.
 
+sway and other window managers that ignore XDG autostart need a line in their own configuration. For sway:
+`exec ~/.local/bin/vitad`.
+
 ## macOS and Windows
 
 ```sh

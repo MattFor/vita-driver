@@ -19,5 +19,4 @@ packages, the start of applications and USB. On macOS 15 and Windows 11, everyth
 - `vita crash`, `vita check-config` and `vita error`, which explain crash dumps, taiHEN's `config.txt` and error codes.
 - `vita doctor`, which checks the connection step by step and tells what to do next.
 - The libraries `vita-link` (connection, files, commands), `vita-formats` (file formats) and `vita-fs` (the drive).
-- An install script, a udev rule, and package recipes for Debian, Fedora, openSUSE, Arch and Void. The recipes for Alpine
-  and Nix are untried.
+- An install script, a udev rule, and package recipes for Debian, Fedora, openSUSE, Arch, Void, Alpine and Nix.

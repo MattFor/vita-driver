@@ -8,7 +8,8 @@ arch="x86_64 aarch64"
 license="MIT"
 depends="fuse3"
 makedepends="cargo"
-subpackages="$pkgname-doc $pkgname-bash-completion $pkgname-zsh-completion $pkgname-fish-completion"
+subpackages="$pkgname-doc $pkgname-udev $pkgname-systemd $pkgname-bash-completion $pkgname-zsh-completion
+	$pkgname-fish-completion"
 # net: cargo fetches the crates.
 options="net"
 source="$pkgname-$pkgver.tar.gz::https://github.com/MattFor/vita-driver/archive/refs/tags/v$pkgver.tar.gz"

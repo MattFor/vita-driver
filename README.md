@@ -43,7 +43,7 @@ cd vita-driver
 
 It builds `vita` and `vitad`, installs them into `~/.local/bin` and starts `vitad` at login. It asks before it adds the
 udev rule that opens the console's USB port to the user at the computer. Options, macOS and Windows:
-[docs/install.md](docs/install.md). [packaging](packaging) has recipes for Arch and Void, and untried ones for Alpine and Nix.
+[docs/install.md](docs/install.md). [packaging](packaging) has recipes for Arch, Void, Alpine and Nix.
 
 ## Usage
 

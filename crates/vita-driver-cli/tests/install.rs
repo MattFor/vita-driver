@@ -5,6 +5,7 @@
 
 use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
@@ -72,6 +73,8 @@ impl Home {
 
 fn waiting(program: PathBuf) -> Child {
 	Command::new(program)
+		// Busybox picks its applet by this name.
+		.arg0("sh")
 		.args(["-c", "read line"])
 		.stdin(Stdio::piped())
 		.spawn()
