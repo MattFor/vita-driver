@@ -62,7 +62,11 @@ impl<T: Transport> Device<T> {
 		let mut free = Ok(());
 		if replace {
 			if self.find(old)?.is_some() {
-				self.transport.remove(old)?;
+				if keep_old {
+					self.transport.remove(old)?;
+				} else {
+					self.save(old)?;
+				}
 			}
 			free = self.transport.rename(target, old);
 		}
@@ -82,6 +86,19 @@ impl<T: Transport> Device<T> {
 			let _ = self.transport.remove(old);
 		}
 		Ok(())
+	}
+
+	/// Move the leftover of a swap that was cut to a free name. It can be the only good copy: an application may have
+	/// created its file anew since.
+	fn save(&mut self, old: &str) -> Result<()> {
+		for number in 1..100 {
+			let free = format!("{old}-{number}");
+			if self.find(&free)?.is_none() {
+				self.fits(old, &free)?;
+				return self.transport.rename(old, &free);
+			}
+		}
+		Err(Error::AlreadyExists(old.into()))
 	}
 
 	/// Compare the uploaded copy with what was sent.
@@ -446,6 +463,23 @@ mod tests {
 		let c = state.lock();
 		assert_eq!(c.read("ux0:data/a").unwrap(), b"two");
 		assert_eq!(c.list("ux0:data").unwrap().len(), 1);
+	}
+
+	#[test]
+	fn a_leftover_of_a_cut_swap_is_kept() {
+		let (mut d, state) = device();
+		put(&mut d, "ux0:data/a", b"good", false).unwrap();
+		// The swap was cut, and then a game created its save anew.
+		for text in [b"first", b"other"] {
+			let good = state.lock().read("ux0:data/a").unwrap().to_vec();
+			state.lock().write("ux0:data/a.vita-old", good).unwrap();
+			put(&mut d, "ux0:data/a", text, true).unwrap();
+		}
+		let c = state.lock();
+		assert_eq!(c.read("ux0:data/a"), Ok(&b"other"[..]));
+		assert_eq!(c.read("ux0:data/a.vita-old-1"), Ok(&b"good"[..]));
+		assert_eq!(c.read("ux0:data/a.vita-old-2"), Ok(&b"first"[..]));
+		assert_eq!(c.list("ux0:data").unwrap().len(), 3);
 	}
 
 	#[test]

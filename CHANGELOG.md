@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- A leftover `NAME.vita-old` of a cut replace is kept as `NAME.vita-old-1`. Before, the next replace deleted it.
 - `vita find` searches for 8 s in place of 3 s, because it often missed a console on Wi-Fi.
 - When the connection breaks while a name changes only its capitals, the error now says under which name the file or
   folder is.

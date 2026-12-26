@@ -25,7 +25,8 @@ when it listens, else the console directly.
   to `NAME.vita-old`, then moves the new one into place. `Device::replace` moves an existing file into place by the same
   steps. No other code writes to a final name.
 - The next `Device::write` repairs a swap that was cut: it moves `NAME.vita-old` back first. It does not do that for a
-  system file, because `NAME.vita-old` stays there as a backup. The error then names the backup.
+  system file, because `NAME.vita-old` stays there as a backup. The error then names the backup. When both files exist, an
+  application created its file anew after the cut: the leftover then moves to `NAME.vita-old-1`, so nothing is lost.
 - `ops::download_tree` replaces a local file only with `overwrite`, also one that came during the download.
 - A package is unpacked to `ux0:data/vita-install/ID` on the console: one folder for each title ID, so leftovers are easy
   to find. Another program can use the same folder. So directly before the installation, the names and sizes in it must
