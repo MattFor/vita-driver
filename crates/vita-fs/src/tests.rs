@@ -652,14 +652,15 @@ fn a_replacing_rename_that_is_cut_keeps_both_files() {
 		assert_eq!(c("b").unwrap(), b"next", "step {step}");
 	}
 
-	// One that an earlier cut left behind is no obstacle.
+	// One that an earlier cut left behind is no obstacle, and it is not lost.
 	let d = Drive::new(limits(), |c| {
 		c.add("ux0:data/a", b"new");
 		c.add("ux0:data/b", b"old");
 		c.add("ux0:data/b.vita-old", b"older");
 	});
 	d.rename("ux0:data/a", "ux0:data/b").unwrap();
-	assert_eq!(d.console.names("ux0:data"), ["b"]);
+	assert_eq!(d.console.names("ux0:data"), ["b", "b.vita-old-1"]);
+	assert_eq!(d.console.file("ux0:data/b.vita-old-1").unwrap(), b"older");
 }
 
 #[test]
