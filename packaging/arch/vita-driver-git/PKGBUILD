@@ -1,0 +1,43 @@
+# Maintainer: MattFor <mattfor@relaxy.xyz>
+pkgname=vita-driver-git
+_pkgname=vita-driver
+pkgver=0.0.0.r0.g0000000
+pkgrel=1
+pkgdesc='Drive, command line and daemon for a modded PlayStation Vita (development version)'
+arch=(x86_64 aarch64)
+url='https://github.com/MattFor/vita-driver'
+license=(MIT)
+depends=(fuse3 gcc-libs glibc)
+makedepends=(cargo git)
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+backup=(etc/xdg/autostart/vitad.desktop)
+source=("git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$_pkgname"
+  (
+    set -o pipefail
+    git describe --long --tags --abbrev=7 2>/dev/null | sed 's/^v//; s/\([^-]*-g\)/r\1/; s/-/./g' \
+      || printf '0.0.0.r%s.g%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+  )
+}
+
+prepare() {
+  cd "$_pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$_pkgname"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  cargo build --frozen --release -p vita-driver-cli -p vitad
+}
+
+package() {
+  cd "$_pkgname"
+  packaging/stage "$pkgdir" /usr target/release
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

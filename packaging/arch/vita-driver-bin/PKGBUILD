@@ -1,0 +1,26 @@
+# Maintainer: MattFor <mattfor@relaxy.xyz>
+# Installs the static programs of a GitHub release.
+pkgname=vita-driver-bin
+_pkgname=vita-driver
+pkgver=0.0.0
+pkgrel=1
+pkgdesc='Drive, command line and daemon for a modded PlayStation Vita (prebuilt)'
+arch=(x86_64 aarch64)
+url='https://github.com/MattFor/vita-driver'
+license=(MIT)
+# The programs hold no debug information.
+options=('!debug')
+depends=(fuse3)
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+backup=(etc/xdg/autostart/vitad.desktop)
+source_x86_64=("$url/releases/download/v$pkgver/$_pkgname-x86_64-unknown-linux-musl-v$pkgver.tar.gz")
+source_aarch64=("$url/releases/download/v$pkgver/$_pkgname-aarch64-unknown-linux-musl-v$pkgver.tar.gz")
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+
+package() {
+  cd "$_pkgname-$CARCH-unknown-linux-musl-v$pkgver"
+  packaging/stage "$pkgdir" /usr .
+  install -Dm644 LICENSE THIRD-PARTY.txt -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

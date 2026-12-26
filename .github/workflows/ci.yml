@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Smaller debug info keeps the build cache small.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install tooling
+        run: |
+          rustup component add rustfmt clippy
+          rustup target add x86_64-pc-windows-gnu aarch64-apple-darwin
+          curl -fsSL -o shfmt https://github.com/mvdan/sh/releases/download/v3.14.0/shfmt_v3.14.0_linux_amd64
+          echo "fe42021c7272ef2d67ea36cbc3031683c625d0badec733ef3a57b567246a0b66  shfmt" | sha256sum -c
+          sudo install shfmt /usr/local/bin/
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Rustfmt
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+      - name: Clippy as released, and for Windows and macOS
+        # Checking needs no linker, so this job stands in for a runner of each system.
+        run: |
+          cargo clippy --workspace --locked -- -D warnings
+          cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-gnu -- -D warnings
+          cargo clippy --workspace --all-targets --locked --target aarch64-apple-darwin -- -D warnings
+
+      - name: Rustdoc
+        # Library targets, as docs.rs builds them.
+        run: cargo doc --workspace --no-deps --locked --lib --all-features
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+      - name: Shell
+        run: |
+          set -- install .github/bump-version packaging/licenses packaging/stage packaging/package \
+            packaging/runit/vitad/run packaging/runit/vitad/finish
+          shellcheck "$@"
+          shfmt -d -i 4 -ci -bn "$@"
+
+      - name: Prettier
+        run: npx --yes prettier@3.9.6 --check .
+
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+
+  test:
+    name: Test (Rust ${{ matrix.rust }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # stable and the workspace's rust-version
+        rust: [stable, '1.88']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust and FUSE
+        # fuse3 brings fusermount3, so the tests of the drive mount for real instead of skipping.
+        # A hung install once held a runner for 71 minutes.
+        timeout-minutes: 10
+        run: |
+          rustup toolchain install ${{ matrix.rust }} --profile minimal
+          rustup default ${{ matrix.rust }}
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y fuse3
+          [ -w /dev/fuse ] || sudo chmod 666 /dev/fuse
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.rust }}
+
+      - name: Tests
+        run: cargo test --workspace --locked --all-features
+
+  package:
+    name: Package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the musl target
+        run: rustup target add x86_64-unknown-linux-musl
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Build static binaries
+        run: |
+          cargo build --release --locked --target x86_64-unknown-linux-musl -p vita-driver-cli -p vitad
+          for b in vita vitad; do
+            if grep -q NEEDED < <(readelf -d "target/x86_64-unknown-linux-musl/release/$b"); then
+              echo "::error::$b is dynamically linked"
+              exit 1
+            fi
+          done
+
+      - name: Debian package
+        # It also runs packaging/stage, which every other recipe uses.
+        run: packaging/package target/x86_64-unknown-linux-musl/release dist deb
+
+      - name: Publishing dry run
+        run: cargo publish --dry-run --locked --workspace

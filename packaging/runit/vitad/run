@@ -1,0 +1,19 @@
+#!/bin/sh
+# runit service for one user's vitad, for a per-user runsvdir such as Void's (runsvdir over ~/service):
+#   cp -R /usr/share/vita-driver/runit/vitad ~/service/
+# vitad keeps its socket in the login session's runtime folder, so the service waits for that folder.
+exec 2>&1
+if [ -z "$HOME" ]; then
+    echo "vitad: HOME is not set; export it in the run file of the service that starts runsvdir"
+    sleep 5
+    exit 1
+fi
+dir=/run/user/$(id -u)
+if [ ! -d "$dir" ]; then
+    sleep 5
+    exit 1
+fi
+export XDG_RUNTIME_DIR="$dir"
+# runit looks only in the system's folders, and ./install puts vitad here.
+export PATH="$HOME/.local/bin:$PATH"
+exec vitad

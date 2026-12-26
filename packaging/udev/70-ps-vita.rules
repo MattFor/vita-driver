@@ -1,0 +1,4 @@
+# The serial port of a PlayStation Vita: 054c:1338 is VitaCompanion after `usb on`, 054c:1337 is vitastream, which
+# shares its port with it. uaccess grants the user of the active local session access with an ACL; systemd-logind and
+# elogind apply it in 73-seat-late.rules, so this file must sort before that. ModemManager must not send AT commands to it.
+ACTION!="remove", SUBSYSTEM=="tty", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="133[78]", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"

@@ -1,0 +1,28 @@
+[package]
+name = "vita-fs"
+description = "A PlayStation Vita as a mounted drive"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme = "README.md"
+authors.workspace = true
+repository.workspace = true
+keywords = ["ps-vita", "fuse", "filesystem", "homebrew"]
+categories = ["filesystem"]
+
+# Elsewhere the crate is empty, so that the whole workspace builds on every system.
+[target.'cfg(target_os = "linux")'.dependencies]
+# Pinned: every 0.x minor release of fuser changes the Filesystem trait. Without features it mounts through
+# fusermount3 and does not link libfuse.
+fuser = { version = "=0.23.0", default-features = false }
+libc = "0.2"
+log = "0.4"
+nix = { version = "0.32", default-features = false, features = ["fs"] }
+vita-link = { path = "../vita-link", version = "0.0.0" }
+
+[dev-dependencies]
+vita-link = { path = "../vita-link", features = ["sim"] }
+
+[lints]
+workspace = true

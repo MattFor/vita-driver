@@ -1,0 +1,18 @@
+# XDG autostart entry: the desktop session starts vitad at login. Install it on systemd distros too, next to
+# packaging/systemd/vitad.service: KDE (X-systemd-skip) and GNOME (X-GNOME-HiddenUnderSystemd) skip this entry and start
+# the unit through graphical-session.target; Xfce, MATE, Cinnamon and LXQt never reach that target but run it. A second
+# vitad exits with status 3. The installer replaces @BINDIR@ with the folder that holds vitad (e.g. /usr/bin or
+# /usr/local/bin; % doubled in Exec) and copies this file to /etc/xdg/autostart/ (all users) or ~/.config/autostart/
+# (one user).
+[Desktop Entry]
+Type=Application
+Name=PlayStation Vita daemon
+Comment=Shows a connected PlayStation Vita in the file manager and shares it with other programs
+Exec="@BINDIR@/vitad"
+TryExec=@BINDIR@/vitad
+Icon=input-gaming
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-systemd-skip=true
+X-GNOME-HiddenUnderSystemd=true

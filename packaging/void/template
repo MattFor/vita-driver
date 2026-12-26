@@ -1,0 +1,28 @@
+# Template file for 'vita-driver'
+# For self-builds: copy to srcpkgs/vita-driver/template in a void-packages checkout, run
+# `xgensum -i srcpkgs/vita-driver/template`, then `./xbps-src pkg vita-driver`. Not submitted to void-packages.
+pkgname=vita-driver
+version=0.0.0
+revision=1
+build_style=cargo
+make_install_args="--path crates/vita-driver-cli"
+depends="fuse3"
+short_desc="Drive, command line and daemon for a modded PlayStation Vita"
+maintainer="MattFor <mattfor@relaxy.xyz>"
+license="MIT"
+homepage="https://github.com/MattFor/vita-driver"
+distfiles="https://github.com/MattFor/vita-driver/archive/refs/tags/v${version}.tar.gz"
+checksum=0000000000000000000000000000000000000000000000000000000000000000
+
+# The other files come from packaging/stage, as in every package of the driver.
+post_install() {
+	cargo auditable install --target ${RUST_TARGET} --root="${DESTDIR}/usr" \
+		--offline --locked --path crates/vitad
+	rm -f "${DESTDIR}"/usr/.crates.toml "${DESTDIR}"/usr/.crates2.json
+	mkdir -p stage-bin
+	cp "${DESTDIR}/usr/bin/vita" "${DESTDIR}/usr/bin/vitad" stage-bin/
+	packaging/stage "${DESTDIR}" /usr stage-bin
+	# Void runs runit: the systemd user unit has no use here.
+	rm -r "${DESTDIR}/usr/lib/systemd"
+	vlicense LICENSE
+}

@@ -1,0 +1,86 @@
+#!/bin/sh
+# Wraps built vita and vitad in a .deb and an .rpm. The release builds them from the static musl programs, so
+# one package of each kind installs on every Debian, Ubuntu, Fedora and openSUSE release.
+#
+#   packaging/package BINDIR OUT [deb|rpm]...   needs dpkg-deb, and rpmbuild for the .rpm
+set -eu
+umask 022
+[ $# -ge 2 ] || {
+    echo "usage: $0 BINDIR OUT [deb|rpm]..." >&2
+    exit 2
+}
+bin=$(cd "$1" && pwd)
+mkdir -p "$2"
+out=$(cd "$2" && pwd)
+shift 2
+[ $# -gt 0 ] || set -- deb rpm
+cd "$(dirname "$0")/.."
+version=$(sed -n '/^\[workspace\.package\]/,/^\[/ s/^version *= *"\(.*\)"/\1/p' Cargo.toml)
+case $(file -b "$bin/vitad") in
+    *x86-64*) deb_arch=amd64 rpm_arch=x86_64 ;;
+    *aarch64*) deb_arch=arm64 rpm_arch=aarch64 ;;
+    *)
+        echo "package: unknown architecture of $bin/vitad" >&2
+        exit 1
+        ;;
+esac
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+summary='Drive, command line and daemon for a modded PlayStation Vita'
+# Lines under 80 characters, as Debian's control files want them.
+description='Mounts a PlayStation Vita that runs VitaCompanion as a drive, shares it with
+other programs and gives a command for files, applications, input and
+screenshots, over USB or Wi-Fi. PlayStation is a trademark of Sony Interactive
+Entertainment Inc.; this project is not affiliated with or endorsed by Sony.'
+
+for kind; do
+    root=$work/$kind
+    packaging/stage "$root" /usr "$bin"
+    packaging/licenses "$root/usr/share/licenses/vita-driver/THIRD-PARTY.txt" -p vita-driver-cli -p vitad
+    case $kind in
+        deb)
+            install -Dm644 LICENSE "$root/usr/share/doc/vita-driver/copyright"
+            mkdir -p "$root/DEBIAN"
+            echo /etc/xdg/autostart/vitad.desktop >"$root/DEBIAN/conffiles"
+            {
+                printf 'Package: vita-driver\nVersion: %s-1\nArchitecture: %s\n' "$version" "$deb_arch"
+                printf 'Maintainer: MattFor <mattfor@relaxy.xyz>\nDepends: fuse3\n'
+                printf 'Section: utils\nPriority: optional\nHomepage: https://github.com/MattFor/vita-driver\n'
+                printf 'Description: %s\n' "$summary"
+                printf '%s\n' "$description" | sed 's/^/ /'
+            } >"$root/DEBIAN/control"
+            dpkg-deb --root-owner-group -Zxz --build "$root" "$out/vita-driver_${version}-1_$deb_arch.deb"
+            ;;
+        rpm)
+            (cd "$root" && find . ! -type d | sed 's|^\.||' | sort) >"$work/files"
+            # rpmbuild compresses man pages after the list is made.
+            sed -i -e 's|^/etc/.*|%config(noreplace) &|' -e 's|^/usr/share/man/.*|&*|' "$work/files"
+            # Our own folders go away with the package; the others belong to the system.
+            (cd "$root" && find ./usr/share/vita-driver ./usr/share/licenses/vita-driver \
+                ./usr/lib/systemd/user/graphical-session.target.wants -type d | sed 's|^\.|%dir |') >>"$work/files"
+            cat >"$work/vita-driver.spec" <<SPEC
+Name: vita-driver
+Version: $version
+Release: 1
+Summary: $summary
+License: MIT
+URL: https://github.com/MattFor/vita-driver
+Requires: fuse3
+%description
+$description
+%install
+cp -a $root/. %{buildroot}/
+%files -f $work/files
+%license LICENSE
+SPEC
+            rpmbuild -bb --target "$rpm_arch" --define "_topdir $work/rpmbuild" --define "_rpmdir $out" \
+                --define "_build_id_links none" --define "_sourcedir $PWD" --define "_builddir $PWD" \
+                --define '_build_name_fmt %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm' \
+                "$work/vita-driver.spec"
+            ;;
+        *)
+            echo "package: unknown kind $kind" >&2
+            exit 2
+            ;;
+    esac
+done

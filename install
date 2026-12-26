@@ -1,0 +1,223 @@
+#!/bin/sh
+# Installs vita and vitad for the current user; --uninstall removes what the manifest lists, if unchanged.
+set -eu
+
+usage() {
+    cat <<'EOT'
+Usage: ./install [--bin-dir DIR] [--no-udev]
+       ./install --uninstall
+
+Installs vita and vitad into ${PREFIX:-$HOME/.local}/bin and starts vitad at login through an XDG autostart
+entry, plus a systemd user unit when systemd is the init. Builds with cargo unless --bin-dir names a folder
+with prebuilt vita and vitad. Never overwrites a file it did not install. Asks before installing the udev rule
+with sudo.
+
+  --bin-dir DIR   install the programs in DIR instead of building them
+  --no-udev       leave the udev rule out
+  --uninstall     stop vitad and remove the files earlier runs installed, except those changed since
+EOT
+}
+
+die() {
+    printf 'install: %s\n' "$*" >&2
+    exit 1
+}
+
+bin_dir='' udev=yes action=install
+while [ $# -gt 0 ]; do
+    case $1 in
+        --bin-dir)
+            [ $# -ge 2 ] || die "--bin-dir needs a folder"
+            bin_dir=$(cd "$2" && pwd) || die "no such folder: $2"
+            shift 2
+            ;;
+        --no-udev)
+            udev=no
+            shift
+            ;;
+        --uninstall)
+            action=uninstall
+            shift
+            ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+[ "$(uname -s)" = Linux ] || die "this installer is for Linux; elsewhere: cargo install --path crates/vita-driver-cli"
+cd "$(dirname "$0")"
+src=$PWD
+prefix=${PREFIX:-$HOME/.local}
+case $prefix in
+    /*) ;;
+    *) die "PREFIX must be an absolute path" ;;
+esac
+# The unit and the autostart entry quote the path; these characters would need escaping there too.
+case $prefix in
+    *[\"\$\`\\]* | *'
+'*) die "PREFIX must not contain \", \$, \`, \\ or a newline" ;;
+esac
+bindir=$prefix/bin
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+manifest=$data/vita-driver/install-manifest
+autostart=$config/autostart/vitad.desktop
+unit=$config/systemd/user/vitad.service
+rule=/etc/udev/rules.d/70-ps-vita.rules
+reload_udev="sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=tty --sysname-match='ttyACM*'"
+systemd=no
+[ ! -d /run/systemd/system ] || systemd=yes
+
+ask() {
+    [ -t 0 ] || return 1
+    printf '%s [y/N] ' "$1"
+    read -r answer || return 1
+    case $answer in
+        [yY]*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+hash_of() {
+    sha256sum <"$1" | cut -c1-64
+}
+
+# Manifest lines are "<sha256> <path>".
+recorded() {
+    P=$1 awk 'substr($0, 66) == ENVIRON["P"] { print substr($0, 1, 64) }' "$manifest" 2>/dev/null
+}
+
+record() {
+    P=$1 awk 'substr($0, 66) != ENVIRON["P"]' "$manifest" >"$manifest.new"
+    printf '%s %s\n' "$(hash_of "$1")" "$1" >>"$manifest.new"
+    mv -f "$manifest.new" "$manifest"
+}
+
+# True when $1 is absent, or is the file an earlier run installed and nobody changed since.
+free() {
+    if [ ! -e "$1" ] && [ ! -L "$1" ]; then
+        return 0
+    fi
+    h=$(recorded "$1") && [ -n "$h" ] && [ -f "$1" ] && [ ! -L "$1" ] && [ "$(hash_of "$1")" = "$h" ]
+}
+
+put() {
+    install -Dm "$1" "$2" "$3"
+    record "$3"
+}
+
+# Copies $1 to $2 with @BINDIR@ replaced, and % doubled on Exec lines (systemd and desktop entry specifiers).
+subst() {
+    mkdir -p "$(dirname "$2")"
+    sed -e "s|@BINDIR@|$(printf '%s' "$bindir" | sed 's/[|&\\]/\\&/g')|g" -e '/^Exec/ s/%/%%/g' "$1" >"$2"
+    record "$2"
+}
+
+# Ends the vitad that runs from $bindir, and no other one. SIGTERM lets it unmount first.
+stop_vitad() {
+    for exe in /proc/[0-9]*/exe; do
+        case $(readlink "$exe" 2>/dev/null) in
+            "$bindir/vitad" | "$bindir/vitad (deleted)")
+                pid=${exe#/proc/}
+                kill "${pid%/exe}" 2>/dev/null || true
+                ;;
+        esac
+    done
+}
+
+uninstall() {
+    [ -f "$manifest" ] || die "nothing to uninstall: $manifest does not exist"
+    if grep -q '/systemd/user/vitad\.service$' "$manifest" && command -v systemctl >/dev/null; then
+        systemctl --user disable --now vitad.service || true
+    fi
+    stop_vitad
+    while read -r _ f <&3; do
+        if ! free "$f"; then
+            printf 'Kept %s: it changed after ./install put it there\n' "$f"
+        elif [ ! -e "$f" ]; then
+            :
+        elif [ "$f" = "$rule" ]; then
+            if ask "Remove $rule with sudo?" && sudo rm -f -- "$rule"; then
+                eval "$reload_udev" || true
+            else
+                printf 'Kept %s; remove it with: sudo rm %s\n' "$rule" "$rule"
+            fi
+        else
+            rm -f -- "$f"
+        fi
+    done 3<"$manifest"
+    rm -f "$manifest"
+    rmdir "$(dirname "$manifest")" 2>/dev/null || true
+    echo "Uninstalled."
+}
+
+if [ "$action" = uninstall ]; then
+    uninstall
+    exit 0
+fi
+
+set -- "$bindir/vita" "$bindir/vitad" "$autostart"
+[ "$systemd" = no ] || set -- "$@" "$unit"
+for f; do
+    free "$f" || die "$f exists and is not the unchanged copy an earlier ./install put there; move it away first"
+done
+
+if [ -n "$bin_dir" ]; then
+    for b in vita vitad; do
+        [ -x "$bin_dir/$b" ] || die "$bin_dir/$b is missing"
+    done
+else
+    command -v cargo >/dev/null || die "cargo not found: install Rust from https://rustup.rs or pass --bin-dir"
+    cargo build --release --locked -p vita-driver-cli -p vitad
+    target=$(cargo metadata --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')
+    bin_dir=$target/release
+fi
+
+mkdir -p "$(dirname "$manifest")"
+: >>"$manifest"
+put 755 "$bin_dir/vita" "$bindir/vita"
+put 755 "$bin_dir/vitad" "$bindir/vitad"
+
+# Both on systemd: GNOME and KDE start the unit through graphical-session.target and skip the entry; Xfce, MATE,
+# Cinnamon and LXQt never reach that target but run the entry.
+subst packaging/autostart/vitad.desktop "$autostart"
+if [ "$systemd" = yes ]; then
+    subst packaging/systemd/vitad.service "$unit"
+    # restart, not enable --now, so a re-run replaces a running daemon with the new program.
+    if systemctl --user daemon-reload && systemctl --user enable vitad.service \
+        && systemctl --user restart vitad.service; then
+        echo "vitad runs now and starts at every login."
+    else
+        echo "warning: could not start vitad.service; run: systemctl --user enable --now vitad.service" >&2
+    fi
+else
+    echo "vitad starts at the next login (XDG autostart); to start it now: \"$bindir/vitad\" &"
+fi
+command -v fusermount3 >/dev/null || echo "warning: fusermount3 not found; install fuse3, or there is no drive" >&2
+
+if [ "$udev" = yes ]; then
+    if cmp -s packaging/udev/70-ps-vita.rules "$rule"; then
+        echo "The udev rule is already installed: $rule"
+        record "$rule"
+    elif ask "Install the udev rule $rule with sudo, so that this user can open the console's port without root?" \
+        && sudo install -Dm644 packaging/udev/70-ps-vita.rules "$rule"; then
+        record "$rule"
+        eval "$reload_udev" || echo "warning: udev did not load the rule; restart the computer" >&2
+    else
+        echo "Skipped the udev rule. To install it later:"
+        echo "  sudo install -Dm644 $src/packaging/udev/70-ps-vita.rules $rule && $reload_udev"
+    fi
+fi
+
+case ":$PATH:" in
+    *":$bindir:"*) ;;
+    *) echo "note: $bindir is not on PATH" ;;
+esac
+echo "Installed. Connect the console and run: vita doctor"
+echo "./install --uninstall removes everything again."

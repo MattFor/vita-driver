@@ -1,0 +1,55 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The steps, the expected result and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: console
+    attributes:
+      label: Console
+      description: Model, firmware and VitaCompanion version, for example "PCH-2000, 3.65 Ensō, VitaCompanion 1.13".
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options: [USB, Wi-Fi]
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: vita doctor
+      description: The output of `vita doctor`. It can show the console's network address.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Operating system, desktop and file manager, and the output of `vita --version`.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Connect the console
+        2. Run ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: >-
+        For the daemon, stop it, run `RUST_LOG=debug vitad` in a terminal, reproduce the problem and paste the relevant
+        lines.
+      render: text

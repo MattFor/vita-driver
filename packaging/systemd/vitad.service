@@ -1,0 +1,19 @@
+# systemd user unit. The installer replaces @BINDIR@ with the folder that holds vitad (e.g. /usr/bin; % doubled) and
+# copies this file to /usr/lib/systemd/user/ (or ~/.config/systemd/user/); then, as the user:
+#   systemctl --user daemon-reload && systemctl --user enable --now vitad.service
+[Unit]
+Description=PlayStation Vita daemon (USB and Wi-Fi connection, drive, sharing)
+Documentation=https://github.com/MattFor/vita-driver
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart="@BINDIR@/vitad"
+Restart=on-failure
+RestartSec=2
+# 3: another vitad runs already (e.g. started by the XDG autostart entry). 2: a wrong argument.
+RestartPreventExitStatus=3 2
+
+[Install]
+WantedBy=graphical-session.target

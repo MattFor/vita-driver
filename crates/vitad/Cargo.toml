@@ -1,0 +1,43 @@
+[package]
+name = "vitad"
+description = "Daemon that owns the connection to a PlayStation Vita and shares it with every program"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme = "README.md"
+authors.workspace = true
+repository.workspace = true
+keywords = ["ps-vita", "daemon", "usb", "homebrew"]
+categories = ["hardware-support"]
+
+[[bin]]
+name = "vitad"
+required-features = ["daemon"]
+
+[features]
+default = ["daemon"]
+## The daemon itself; without it the crate is only the client.
+daemon = ["dep:env_logger", "dep:vita-fs"]
+## `VITAD_SIM=1` serves a simulated console in place of USB, for the tests of other programs. Never in a release build.
+sim = ["vita-link/sim"]
+
+[dependencies]
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+vita-link = { path = "../vita-link", version = "0.0.0", features = ["serde"] }
+
+[target."cfg(unix)".dependencies]
+env_logger = { version = "0.11", optional = true, default-features = false }
+nix = { version = "0.32", default-features = false, features = ["fs", "poll", "signal", "socket", "user"] }
+
+[target."cfg(target_os = \"linux\")".dependencies]
+vita-fs = { path = "../vita-fs", version = "0.0.0", optional = true }
+
+[dev-dependencies]
+# The tests of the daemon use the simulated console.
+vitad = { path = ".", features = ["sim"] }
+
+[lints]
+workspace = true

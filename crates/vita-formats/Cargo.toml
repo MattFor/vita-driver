@@ -1,0 +1,39 @@
+[package]
+name = "vita-formats"
+description = "PlayStation Vita file formats: PARAM.SFO, VPK packages, crash dumps, the taiHEN configuration and error codes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme = "README.md"
+authors.workspace = true
+repository.workspace = true
+keywords = ["ps-vita", "vpk", "coredump", "homebrew", "taihen"]
+categories = ["parser-implementations"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+## What needs a console: installing a package, and the checks of `config.txt` that look at the console.
+install = ["dep:vita-link"]
+
+[dependencies]
+addr2line = { version = "0.27", default-features = false, features = ["std", "cpp_demangle", "rustc-demangle"] }
+flate2 = "1.1"
+gimli = { version = "0.34", default-features = false, features = ["endian-reader", "read", "std"] }
+object = { version = "0.41", default-features = false, features = ["elf", "read_core"] }
+rawzip = "0.5.3"
+thiserror = "2"
+vita-link = { path = "../vita-link", version = "0.0.0", optional = true }
+
+[dev-dependencies]
+gimli = { version = "0.34", default-features = false, features = ["write"] }
+vita-link = { path = "../vita-link", features = ["sim"] }
+
+[[test]]
+name = "install"
+required-features = ["install"]
+
+[lints]
+workspace = true

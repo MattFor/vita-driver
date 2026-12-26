@@ -1,0 +1,35 @@
+[package]
+name = "vita-link"
+description = "Files, commands and input on a PlayStation Vita that runs VitaCompanion, over USB or Wi-Fi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme = "README.md"
+authors.workspace = true
+repository.workspace = true
+keywords = ["ps-vita", "vitacompanion", "usb", "homebrew", "protocol"]
+categories = ["hardware-support"]
+
+[features]
+## Serialise the data types.
+serde = ["dep:serde"]
+## The simulated console, for tests.
+sim = []
+
+[dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+thiserror = "2"
+# USB: listing and plug events (nusb), the serial port (serial2).
+futures-core = { version = "0.3.34", default-features = false }
+nusb = "0.2.10"
+serial2 = "0.2.41"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1.7", features = ["fs", "pty", "termios"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.101.0"
+
+[lints]
+workspace = true

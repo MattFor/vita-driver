@@ -1,0 +1,61 @@
+[package]
+name = "vita-driver-cli"
+description = "The vita command: files, applications, input and screenshots on a PlayStation Vita"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme = "README.md"
+authors.workspace = true
+repository.workspace = true
+keywords = ["ps-vita", "cli", "homebrew", "vpk"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "vita"
+path = "src/main.rs"
+
+[features]
+## A simulated console, for tests: `VITAD_SIM=1` uses it in place of USB. Never in a release build.
+sim = ["vitad/sim"]
+
+[dependencies]
+# Without the default features there are no colours.
+clap = { version = "4.6", default-features = false, features = [
+  "derive",
+  "error-context",
+  "help",
+  "std",
+  "suggestions",
+  "usage",
+  "wrap_help",
+] }
+clap_complete = "4.6"
+clap_mangen = "0.3"
+# Only to name Sony devices that are no console; vita-link finds the consoles.
+nusb = "0.2.10"
+serde_json = "1"
+signal-hook = { version = "0.4", default-features = false }
+vita-formats = { path = "../vita-formats", version = "0.0.0", features = ["install"] }
+vita-link = { path = "../vita-link", version = "0.0.0", features = ["serde"] }
+vitad = { path = "../vitad", version = "0.0.0", default-features = false }
+
+[target.'cfg(unix)'.dev-dependencies]
+# The packages and dumps of the tests are made by vita-formats' own test helpers, which need these two.
+flate2 = "1.1"
+rawzip = "0.5.3"
+# A terminal for the questions.
+rustix = { version = "1.1.7", features = ["pty"] }
+vita-link = { path = "../vita-link", features = ["sim"] }
+vitad = { path = "../vitad", features = ["sim"] }
+
+[[test]]
+name = "cli"
+required-features = ["sim"]
+
+[[test]]
+name = "direct"
+required-features = ["sim"]
+
+[lints]
+workspace = true
