@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.1] - 00:14 CET 27-12-2026
 
 ### Fixed
 
@@ -30,4 +30,5 @@ packages, the start of applications and USB. On macOS 15 and Windows 11, everyth
 - The libraries `vita-link` (connection, files, commands), `vita-formats` (file formats) and `vita-fs` (the drive).
 - An install script, a udev rule, and package recipes for Debian, Fedora, openSUSE, Arch, Void, Alpine and Nix.
 
+[1.0.1]: https://github.com/MattFor/vita-driver/releases/tag/v1.0.1
 [1.0.0]: https://github.com/MattFor/vita-driver/releases/tag/v1.0.0
