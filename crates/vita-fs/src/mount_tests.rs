@@ -7,14 +7,19 @@ use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::{FileExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
+
+use nix::sys::sendfile::sendfile;
 
 use crate::core::Limits;
 use crate::testing::{Console, Fault, data, eventually, folder};
 use crate::{Mount, MountOptions, mount_with, unsaved};
 
 const BLOCK: usize = 64 << 10;
+/// The words of glibc and of musl.
+const EIO_TEXTS: [&str; 2] = ["Input/output error", "I/O error"];
 
 fn limits() -> Limits {
 	Limits {
@@ -38,6 +43,10 @@ fn calm() -> Limits {
 	}
 }
 
+/// One drive at a time on musl, or two tests can stop each other for good: `fork`, for `fusermount3`, keeps `malloc`
+/// locked while a program starts in the other test, and that start waits until a drive of this process closes a file.
+static ALONE: Mutex<()> = Mutex::new(());
+
 /// A mounted console with a folder for local files. `None` where nothing can be mounted.
 struct Env {
 	console: Console,
@@ -45,10 +54,12 @@ struct Env {
 	base: PathBuf,
 	dir: PathBuf,
 	options: MountOptions,
+	_alone: Option<MutexGuard<'static, ()>>,
 }
 
 impl Env {
 	fn new(name: &str, limits: Limits, setup: impl FnOnce(&Console)) -> Option<Self> {
+		let alone = cfg!(target_env = "musl").then(|| ALONE.lock().unwrap_or_else(PoisonError::into_inner));
 		if !Path::new("/dev/fuse").exists() || Command::new("fusermount3").arg("-V").output().is_err() {
 			eprintln!("skipped: /dev/fuse or fusermount3 is missing");
 			return None;
@@ -72,6 +83,7 @@ impl Env {
 			base,
 			dir,
 			options,
+			_alone: alone,
 		})
 	}
 
@@ -503,7 +515,7 @@ fn a_pulled_cable_during_a_read_a_write_and_a_close() {
 			f.write_all(&data(BLOCK, 2)).unwrap();
 			drop(f);
 			let error = env.fails("cp /etc/hostname $V/ux0/data/new");
-			assert!(error.contains("Input/output error"), "{error}");
+			assert!(EIO_TEXTS.iter().any(|t| error.contains(t)), "{error}");
 		}
 		thread::sleep(Duration::from_millis(250));
 		assert_eq!(errno(&fs::read_dir(env.p("ux0/data")).unwrap_err()), libc::EIO);
@@ -534,9 +546,9 @@ fn a_pulled_cable_during_a_read_a_write_and_a_close() {
 
 #[test]
 fn closing_without_a_console_fails_soon_and_keeps_the_file() {
-	for (fault, message) in [
-		(Fault::Gone, "Input/output error"),
-		(Fault::Silent, "Connection timed out"),
+	for (fault, texts) in [
+		(Fault::Gone, EIO_TEXTS),
+		(Fault::Silent, ["Connection timed out", "Operation timed out"]),
 	] {
 		let Some(mut env) = Env::new("close", calm(), |_| {}) else {
 			return;
@@ -546,7 +558,7 @@ fn closing_without_a_console_fails_soon_and_keeps_the_file() {
 		env.console.fault(fault);
 		let started = Instant::now();
 		let error = env.fails("cp $L/x $V/ux0/data/x");
-		assert!(error.contains(message), "{error}");
+		assert!(texts.iter().any(|t| error.contains(t)), "{error}");
 		assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
 		env.unmount();
 		let left = unsaved(&env.options);
@@ -783,6 +795,19 @@ fn a_move_after_another_transfer_takes_the_whole_file() {
 	assert!(env.console.file("ux0:data/a").is_none(), "mv deleted it");
 	let copy = fs::read(env.base.join("a")).unwrap();
 	assert!(copy == new, "{} of 5000 bytes are left, anywhere", copy.len());
+}
+
+/// `mv` of BusyBox copies with `sendfile`, which ends at the size that the kernel has and asks for no other.
+#[test]
+fn sendfile_after_another_transfer_gets_the_whole_file() {
+	let Some((env, new)) = after_another_transfer("stale-sendfile") else {
+		return;
+	};
+	let from = File::open(env.p("ux0/data/a")).unwrap();
+	let to = File::create(env.base.join("a")).unwrap();
+	while sendfile(&to, &from, None, 1 << 20).unwrap() > 0 {}
+	let copy = fs::read(env.base.join("a")).unwrap();
+	assert!(copy == new, "{} of 5000 bytes", copy.len());
 }
 
 #[test]

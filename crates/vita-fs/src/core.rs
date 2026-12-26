@@ -198,6 +198,8 @@ struct Node {
 	new: bool,
 	/// Size on the console; the local copy's size wins.
 	size: u64,
+	/// The size that the kernel was last told.
+	told: u64,
 	/// The time shown: the console's, else when this mount first saw or last wrote the entry.
 	time: SystemTime,
 	/// The time in the last listing.
@@ -236,6 +238,7 @@ impl Node {
 			home,
 			new: home != Home::Console,
 			size: 0,
+			told: 0,
 			time: SystemTime::now(),
 			modified: None,
 			ours: false,
@@ -417,14 +420,16 @@ impl State {
 		}
 	}
 
-	fn attr(&self, ino: u64) -> Result<Attr> {
-		let n = self.node(ino)?;
+	fn attr(&mut self, ino: u64) -> Result<Attr> {
+		let read_only = self.read_only(ino);
+		let n = self.node_mut(ino)?;
+		n.told = n.size();
 		Ok(Attr {
 			ino,
 			is_dir: n.is_dir,
-			size: n.size(),
+			size: n.told,
 			time: n.time,
-			read_only: self.read_only(ino),
+			read_only,
 		})
 	}
 
@@ -1035,7 +1040,7 @@ impl Core {
 
 	pub(crate) fn getattr(&self, ino: u64) -> Result<Attr> {
 		let parent = {
-			let st = self.state();
+			let mut st = self.state();
 			let n = st.node(ino)?;
 			let known = ino == ROOT || n.home != Home::Console || n.spool.is_some() || !n.linked;
 			if known || self.fresh(&st, n.parent) {
@@ -1111,6 +1116,12 @@ impl Core {
 		}
 		if write && st.read_only(ino) {
 			return Err(libc::EROFS);
+		}
+		let n = st.node_mut(ino)?;
+		if n.spool.is_none() && n.told != n.size {
+			// `sendfile` ends at the size that the kernel has. On ESTALE the kernel looks the file up again, and opens it.
+			n.told = n.size;
+			return Err(libc::ESTALE);
 		}
 		st.open(ino, write, self.limits.ttl)
 	}

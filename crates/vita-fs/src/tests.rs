@@ -55,8 +55,12 @@ impl Drive {
 		Ok((self.ino(&path[..at])?, path[at + 1..].as_ref()))
 	}
 
+	/// Like the kernel, which looks a file up again on `ESTALE`, once.
 	fn open(&self, path: &str, write: bool) -> Result<u64> {
-		self.core.open(self.ino(path)?, write)
+		match self.core.open(self.ino(path)?, write) {
+			Err(libc::ESTALE) => self.core.open(self.ino(path)?, write),
+			r => r,
+		}
 	}
 
 	fn create(&self, path: &str) -> Result<u64> {
@@ -904,7 +908,8 @@ fn grown_behind_a_busy_console() -> (Drive, Vec<u8>) {
 fn an_append_does_not_cut_what_another_program_wrote() {
 	let (d, new) = grown_behind_a_busy_console();
 	let ino = d.ino("ux0:data/a").unwrap();
-	let fh = d.core.open(ino, true).unwrap();
+	assert_eq!(d.core.open(ino, true), Err(libc::ESTALE), "the kernel has the old size");
+	let fh = d.open("ux0:data/a", true).unwrap();
 	// `>>`: the kernel writes at the size it was told.
 	let end = d.core.getattr(ino).unwrap().size;
 	let saved = d.core.write(fh, end, b"+").and_then(|_| d.core.flush(fh));

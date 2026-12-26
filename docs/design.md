@@ -66,7 +66,8 @@ when it listens, else the console directly.
 - Files on their way and failed uploads are in `spool` and `unsaved` below `$XDG_STATE_HOME/vita` (default
   `~/.local/state/vita`). Each can hold the only copy, so they are not in a cache folder.
 - Listings answer for 3 s, and longer while the console is busy. Before a program opens or changes a file, the drive lists
-  its folder again when the listing is old. A wrong size would cut the copy, or put appended text in the middle.
+  its folder again when the listing is old. A wrong size would cut the copy, or put appended text in the middle. When
+  the kernel has another size, `open` answers `ESTALE` once: the kernel then asks for the size and opens the file again.
 - A new file never replaces one that another program put on the console meanwhile: `close` gives `EEXIST`. A rename onto
   a file that the drive shows does replace it.
 - A file that is deleted on the console while a program here writes to it comes back with the next upload.
