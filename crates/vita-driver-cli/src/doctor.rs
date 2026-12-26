@@ -106,7 +106,7 @@ fn way(link: Way) -> &'static str {
 }
 
 pub fn find(ctx: &Ctx) -> Result<()> {
-	let found = net::find(Duration::from_secs(3));
+	let found = net::find(Duration::from_secs(8));
 	if ctx.out.json {
 		let rows = found
 			.iter()

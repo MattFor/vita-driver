@@ -35,7 +35,8 @@ pub struct Found {
 }
 
 /// Ask every address of this machine's own private networks for VitaCompanion, and return the answers after at most
-/// `timeout`; 3 s suit a home network.
+/// `timeout`. Give it 8 s: so many questions at once slow a Wi-Fi down, and a console that answers in 0.1 s alone needed
+/// up to 5 s.
 ///
 /// This connects to port 1338 of up to 254 machines in each network, so call it only when the user asks for a search.
 /// Only the 256 addresses around each own address are tried, and never a public one. A console that runs a long command
