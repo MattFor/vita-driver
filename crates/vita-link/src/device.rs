@@ -296,10 +296,18 @@ impl<T: Transport> Vita for Device<T> {
 				return Err(Error::AlreadyExists(step));
 			}
 			return self.uncancelled(|d| {
-				d.transport.rename(from.as_str(), &step)?;
-				d.transport.rename(&step, to.as_str()).inspect_err(|_| {
-					let _ = d.transport.rename(&step, from.as_str());
-				})
+				let note = |e| aside(e, from.as_str(), &step);
+				d.transport.rename(from.as_str(), &step).map_err(|e| match e {
+					// The console may have done it, and only the reply got lost.
+					Error::Timeout(_) | Error::Disconnected(_) => note(e),
+					e => e,
+				})?;
+				d.transport
+					.rename(&step, to.as_str())
+					.map_err(|e| match d.transport.rename(&step, from.as_str()) {
+						Ok(()) => e,
+						Err(_) => note(e),
+					})
 			});
 		}
 		if to
@@ -561,8 +569,13 @@ mod tests {
 			let (mut d, state) = device();
 			put(&mut d, "ux0:data/Save.bin", b"the only copy", false).unwrap();
 			d.transport().fail_after = Some(fail);
-			let _ = d.rename(&p("ux0:data/Save.bin"), &p("ux0:data/save.bin"));
+			let result = d.rename(&p("ux0:data/Save.bin"), &p("ux0:data/save.bin"));
 			d.transport().fail_after = None;
+			let step = "ux0:data/Save.bin.vita-old";
+			if state.lock().get(step).is_ok() {
+				let error = result.unwrap_err().to_string();
+				assert!(error.contains(step), "step {fail}: {error}");
+			}
 			let next = put(&mut d, "ux0:data/save.bin", b"another", false);
 			assert!(matches!(next, Err(Error::AlreadyExists(_))), "step {fail}: {next:?}");
 			assert_eq!(state.lock().read("ux0:data/save.bin"), Ok(&b"the only copy"[..]));

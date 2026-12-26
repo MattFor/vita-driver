@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- When the connection breaks while a name changes only its capitals, the error now says under which name the file or
+  folder is.
+
 ## [1.0.0] - 20:57 CET 26-12-2026
 
 Tested on Linux. With one real console over Wi-Fi: files, input, screenshots and the drive. With a simulated one:
