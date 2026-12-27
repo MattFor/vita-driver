@@ -6,19 +6,19 @@
 
 Drive, command line and daemon for a modded PlayStation Vita, over USB or Wi-Fi.
 
-![Four terminals with the vita command](docs/images/showcase.png)
+![The command vita: files, a refused system file, and a crash with its source lines](docs/images/showcase.png)
+
+Commands with examples: [vita.mattfor.com](https://vita.mattfor.com/command-line/)
 
 **Tried on one real console, from Linux over Wi-Fi: files, input, screenshots and the drive.** Packages, the start of
-applications and the USB connection are tested only with a simulated console, written from the source code of
-VitaCompanion. Keep a copy of every important file.
+applications and USB ran only with a simulated console. Keep a copy of every important file.
 
 ## Features
 
 - On Linux the console shows up as a drive in the file manager, with its partitions as folders.
 - `vita` copies files both ways, installs VPK packages, starts applications, presses buttons and takes screenshots.
-  With `--json` and fixed exit codes it works in scripts too.
-- A new file is uploaded beside the old one and read back before it takes its place, so a cut cable does not cost the
-  old file.
+  `--json` and fixed exit codes suit scripts.
+- A new file is read back before it replaces the old one, so a cut cable does not cost the old file.
 - The firmware partitions are out of reach. Other system files change only with `--system` and a yes.
 - `vita crash` explains a crash dump, `vita check-config` finds mistakes in taiHEN's `config.txt`.
 - The daemon `vitad` holds the connection, so the drive, `vita` and other programs can use the console by turns.
