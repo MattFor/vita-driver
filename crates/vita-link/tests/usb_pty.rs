@@ -2,10 +2,13 @@
 #![cfg(all(feature = "sim", unix))]
 #![allow(clippy::unwrap_used)]
 
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
 use vita_link::sim::State;
 use vita_link::sim::usb::pty;
 use vita_link::usb::{Mode, Port, Usb};
-use vita_link::{Device, Error, Vita, VitaPath, WriteOptions};
+use vita_link::{Cancel, Device, Error, Vita, VitaPath, WriteOptions};
 
 fn port(path: &str) -> Port {
 	Port {
@@ -50,4 +53,15 @@ fn explains_why_a_port_does_not_open() {
 		let port = Port { mode, path: None };
 		assert!(matches!(Usb::open(&port), Err(Error::Disconnected(_))));
 	}
+}
+
+#[test]
+fn a_port_that_never_answers_can_be_left_at_once() {
+	let (path, sim) = pty(&State::new(), 1).unwrap();
+	sim.faults().lose = u32::MAX;
+	let start = Instant::now();
+	let cancel: Cancel = Arc::new(move || start.elapsed() > Duration::from_millis(300));
+	let result = Usb::open_with(&port(&path), Some(cancel));
+	assert!(matches!(result, Err(Error::Cancelled)));
+	assert!(start.elapsed() < Duration::from_secs(1), "{:?}", start.elapsed());
 }

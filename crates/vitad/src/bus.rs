@@ -2,15 +2,15 @@
 
 use vita_link::net::Net;
 use vita_link::usb::{self, Usb};
-use vita_link::{Device, Error, Result, Vita};
+use vita_link::{Cancel, Device, Error, Result, Vita};
 
 /// Finds and opens consoles. Tests put a simulated one in its place.
 pub trait Bus: Send + Sync {
 	/// The addresses of the consoles on the cable that can be opened, e.g. `/dev/ttyACM0`.
 	fn ports(&self) -> Result<Vec<String>>;
 
-	/// Open the console at a serial device or network address.
-	fn open(&self, address: &str) -> Result<Box<dyn Vita>>;
+	/// Open the console at a serial device or network address. `cancel` ends the wait for a console on USB.
+	fn open(&self, address: &str, cancel: Option<Cancel>) -> Result<Box<dyn Vita>>;
 
 	/// Why [`Bus::ports`] is empty.
 	fn missing(&self) -> Error {
@@ -30,7 +30,7 @@ impl Bus for Real {
 		Ok(usb::ports()?.into_iter().filter_map(|p| p.path).collect())
 	}
 
-	fn open(&self, address: &str) -> Result<Box<dyn Vita>> {
+	fn open(&self, address: &str, cancel: Option<Cancel>) -> Result<Box<dyn Vita>> {
 		if !is_serial(address) {
 			return Ok(Box::new(Device::new(Net::connect(address)?)));
 		}
@@ -38,7 +38,7 @@ impl Bus for Real {
 			.into_iter()
 			.find(|p| p.path.as_deref() == Some(address))
 			.ok_or_else(|| not_there(address))?;
-		Ok(Box::new(Device::new(Usb::open(&port)?)))
+		Ok(Box::new(Device::new(Usb::open_with(&port, cancel)?)))
 	}
 
 	fn missing(&self) -> Error {
@@ -111,12 +111,12 @@ pub fn system() -> Result<Box<dyn Bus>> {
 }
 
 /// Open a console without the daemon.
-pub(crate) fn direct(target: Option<&str>) -> Result<Box<dyn Vita>> {
+pub(crate) fn direct(target: Option<&str>, cancel: Option<Cancel>) -> Result<Box<dyn Vita>> {
 	let bus = system()?;
 	match target {
-		Some(address) => bus.open(address),
+		Some(address) => bus.open(address, cancel),
 		None => match only(&bus.ports()?)? {
-			Some(address) => bus.open(address),
+			Some(address) => bus.open(address, cancel),
 			None => Err(bus.missing()),
 		},
 	}

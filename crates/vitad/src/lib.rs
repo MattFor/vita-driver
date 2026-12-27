@@ -34,7 +34,7 @@ mod socket;
 #[cfg(unix)]
 pub use client::Client;
 pub use proto::{ConsoleStatus, FailedUpload, Status};
-use vita_link::{Result, Vita};
+use vita_link::{Cancel, Result, Vita};
 
 /// Connect to a console: `None` is the only one on USB, else a serial device (`/dev/ttyACM0`, `COM3`) or a host name or
 /// address for Wi-Fi.
@@ -42,12 +42,17 @@ use vita_link::{Result, Vita};
 /// It goes through the daemon when that listens, else to the console directly. A daemon that listens but fails is an
 /// error, never a reason to go around it.
 pub fn connect(target: Option<&str>) -> Result<Box<dyn Vita>> {
+	connect_with(target, None)
+}
+
+/// The same, and [`vita_link::Error::Cancelled`] soon after `cancel` says so, while a console on USB does not answer.
+pub fn connect_with(target: Option<&str>, cancel: Option<Cancel>) -> Result<Box<dyn Vita>> {
 	let target = target.map(bus::spelling);
 	#[cfg(unix)]
-	if let Some(client) = Client::find(target.as_deref())? {
+	if let Some(client) = Client::find(target.as_deref(), cancel.clone())? {
 		return Ok(Box::new(client));
 	}
-	bus::direct(target.as_deref())
+	bus::direct(target.as_deref(), cancel)
 }
 
 /// What the daemon does at the moment; `None` when it does not run.

@@ -89,8 +89,9 @@ An earlier program may have died in any operation. `vita-link` does this when it
 1. Only when an upload was cut: send nothing for 6 s. A request would become part of the file, and could complete it.
    While an upload runs, the file `vita-put-*` in the runtime folder tells the next program.
 2. Read and drop everything until nothing comes for 200 ms.
-3. Send a ping and wait 1.5 s for its reply. Start again at step 2 without one, for up to 25 s: the console itself can
-   wait 5 s for an acknowledgement and 15 s to send. Without a reply after that, the console counts as disconnected.
+3. Send a ping and wait 1.5 s for its reply. Without one, throw away what the port has not sent and start again at
+   step 2, for up to 25 s: the console itself can wait 5 s for an acknowledgement and 15 s to send. Without a reply
+   after that, the console counts as disconnected.
 
 The first sequence number is random, so an old reply never fits a new request.
 

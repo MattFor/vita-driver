@@ -139,20 +139,28 @@ impl Client {
 	/// Use a console of the daemon at `socket`; `None` when no daemon listens there.
 	#[doc(hidden)]
 	pub fn open(socket: &Path, target: Option<&str>) -> Result<Option<Self>> {
+		Self::open_with(socket, target, None)
+	}
+
+	/// The same; `cancel` ends the wait for the console.
+	#[doc(hidden)]
+	pub fn open_with(socket: &Path, target: Option<&str>, cancel: Option<Cancel>) -> Result<Option<Self>> {
 		let mut client = Self {
 			socket: socket.to_owned(),
 			wire: None,
 			target: target.map(str::to_owned),
 			access: Access::Normal,
-			cancel: None,
+			cancel,
 		};
-		Ok(client.dial()?.then_some(client))
+		let found = client.dial()?;
+		client.set_cancel(None);
+		Ok(found.then_some(client))
 	}
 
-	/// [`Client::open`] at the socket of this user's daemon.
-	pub(crate) fn find(target: Option<&str>) -> Result<Option<Self>> {
+	/// [`Client::open_with`] at the socket of this user's daemon.
+	pub(crate) fn find(target: Option<&str>, cancel: Option<Cancel>) -> Result<Option<Self>> {
 		match own_socket()? {
-			Some(socket) => Self::open(&socket, target),
+			Some(socket) => Self::open_with(&socket, target, cancel),
 			None => Ok(None),
 		}
 	}

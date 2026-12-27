@@ -106,7 +106,7 @@ impl Shared {
 		let address = console.address();
 		let (mut pause, mut seen, mut problem) = (self.config.pause, None::<Instant>, String::new());
 		while !console.closed() {
-			match self.connect(address) {
+			match self.connect(console) {
 				Ok((vita, info)) => {
 					info!("{address}: connected; VitaCompanion {}", info.companion);
 					console.ready(vita, info);
@@ -136,8 +136,11 @@ impl Shared {
 		}
 	}
 
-	fn connect(&self, address: &str) -> Result<(Box<dyn Vita>, Info)> {
-		let mut vita = self.bus.open(address)?;
+	fn connect(&self, console: &Arc<Console>) -> Result<(Box<dyn Vita>, Info)> {
+		let owned = Arc::clone(console);
+		let mut vita = self
+			.bus
+			.open(console.address(), Some(Arc::new(move || owned.closed())))?;
 		let info = vita.info()?;
 		// The console keeps an input down when a Wi-Fi connection or a daemon ends, and nobody else lets go of it.
 		let _ = vita.run(&[Command::ReleaseAll]);

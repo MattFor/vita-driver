@@ -67,7 +67,7 @@ impl Bus for Sim {
 		Ok(self.ports().keys().filter(|a| is_serial(a)).cloned().collect())
 	}
 
-	fn open(&self, address: &str) -> Result<Box<dyn Vita>> {
+	fn open(&self, address: &str, _: Option<Cancel>) -> Result<Box<dyn Vita>> {
 		let port = self.ports().get(address).cloned().ok_or_else(|| not_there(address))?;
 		let mut memory = Memory::new(port.state.clone());
 		memory.link = if is_serial(address) { Link::Usb } else { Link::Net };

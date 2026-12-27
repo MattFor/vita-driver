@@ -43,7 +43,8 @@ const PUT_ENDS: Duration = Duration::from_secs(6);
 const PUT_PAUSE: Duration = Duration::from_secs(4);
 const PING: Duration = Duration::from_millis(1500);
 const QUIET: Duration = Duration::from_millis(200);
-const RESYNC: Duration = Duration::from_secs(25);
+/// Until the last ping; with its reply, 25 s.
+const RESYNC: Duration = Duration::from_secs(23);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Op {
@@ -63,6 +64,10 @@ enum Op {
 pub trait Pipe: Read + Write + Send {
 	/// Set the longest time of one read and of one write.
 	fn set_timeout(&mut self, limit: Duration) -> std::io::Result<()>;
+
+	/// Throw away what was written and not sent yet. Linux waits up to 30 s for it when a port is closed, also at the end
+	/// of the process.
+	fn discard_output(&mut self) {}
 }
 
 /// What the console may still be doing.
@@ -123,6 +128,11 @@ impl Usb {
 	/// Open a console from [`ports`]. Takes up to 25 s when an earlier program left it in the middle of something, and
 	/// 6 s more when that was an upload.
 	pub fn open(port: &Port) -> Result<Self> {
+		Self::open_with(port, None)
+	}
+
+	/// The same, and [`Error::Cancelled`] soon after `cancel` says so.
+	pub fn open_with(port: &Port, cancel: Option<Cancel>) -> Result<Self> {
 		let path = match (&port.path, port.mode) {
 			(Some(path), _) => path,
 			(None, Mode::ContentManager) => {
@@ -142,11 +152,15 @@ impl Usb {
 				));
 			}
 		};
-		Self::over(serial(path)?, path, 1)
+		Self::start(serial(path)?, path, 1, cancel)
 	}
 
 	/// Use a pipe to a console. `haste` divides every time limit: 1 for a real console, more for a simulated one.
 	pub fn over(pipe: Box<dyn Pipe>, address: &str, haste: u32) -> Result<Self> {
+		Self::start(pipe, address, haste, None)
+	}
+
+	fn start(pipe: Box<dyn Pipe>, address: &str, haste: u32, cancel: Option<Cancel>) -> Result<Self> {
 		let folder = runtime_folder().unwrap_or_else(std::env::temp_dir);
 		let note = folder.join(format!("vita-put-{}", address.replace(['/', '\\', ':'], "_")));
 		let mut usb = Self {
@@ -162,10 +176,11 @@ impl Usb {
 			// Replies to an earlier program must not fit.
 			sequence: RandomState::new().hash_one(address) as u32,
 			input: Vec::new(),
-			cancel: None,
+			cancel,
 			stoppable: true,
 		};
 		usb.ready()?;
+		usb.cancel = None;
 		Ok(usb)
 	}
 
@@ -182,19 +197,27 @@ impl Usb {
 	}
 
 	/// Send bytes. The console sees where a call ends, so a request or an acknowledgement is one call.
-	fn send(&mut self, mut data: &[u8]) -> Result<()> {
-		let mut end = self.after(ANSWER);
+	fn send(&mut self, data: &[u8]) -> Result<()> {
+		self.send_within(data, ANSWER)
+	}
+
+	/// The same, with another limit for the time in which the console takes nothing.
+	fn send_within(&mut self, mut data: &[u8], limit: Duration) -> Result<()> {
+		let whole = data.len();
+		let mut end = self.after(limit);
 		while !data.is_empty() {
 			self.pipe.set_timeout(SLICE).map_err(|e| self.gone(e))?;
 			match self.pipe.write(data) {
 				Ok(0) => return Err(self.gone("the cable or the console went away")),
 				Ok(n) => {
 					data = &data[n..];
-					end = self.after(ANSWER);
+					end = self.after(limit);
 				}
 				Err(e) if waited(&e) => {
-					// Asked only to show that the operation lives: a half-sent block helps nobody.
-					self.cancelled();
+					// Asked always, to show that the operation lives. A half-sent block helps nobody.
+					if self.cancelled() && self.stoppable && data.len() == whole {
+						return Err(Error::Cancelled);
+					}
 					if Instant::now() >= end {
 						return Err(Error::Timeout(format!("{} takes no data", self.address)));
 					}
@@ -261,7 +284,7 @@ impl Usb {
 		block[24..32].copy_from_slice(&offset.to_le_bytes());
 		block[32..32 + joined.len()].copy_from_slice(joined.as_bytes());
 		self.phase = Phase::Lost;
-		self.send(&block)?;
+		self.send_within(&block, if op == Op::Ping { limit } else { ANSWER })?;
 		let end = self.after(limit);
 		let (result, size) = self.reply(end).map_err(|e| match e {
 			Error::Timeout(_) if op == Op::Ping => e,
@@ -330,7 +353,8 @@ impl Usb {
 			// The first ping can get lost: a console that still waits for an acknowledgement takes it for a wrong one.
 			match self.ask(Op::Ping, &[], 0, 0, PING) {
 				Ok(_) => self.phase = Phase::Ready,
-				Err(Error::Timeout(_)) if Instant::now() < end => {}
+				// On Linux a port with one ping that nobody took counts as full.
+				Err(Error::Timeout(_)) if Instant::now() < end => self.pipe.discard_output(),
 				Err(Error::Timeout(_)) => {
 					return Err(Error::Disconnected(format!(
 						"VitaCompanion on {} does not answer; check that the console is awake and runs version 1.13 or newer",
@@ -472,6 +496,16 @@ impl Usb {
 			self.phase = Phase::Ready;
 		}
 		why
+	}
+}
+
+impl Drop for Usb {
+	fn drop(&mut self) {
+		if self.phase != Phase::Ready {
+			// A console that listens takes the last block in this time: it can be the one that stops a download.
+			std::thread::sleep(SLICE);
+			self.pipe.discard_output();
+		}
 	}
 }
 

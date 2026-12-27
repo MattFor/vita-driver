@@ -4,7 +4,7 @@
 
 use std::io::{ErrorKind, Read, Write};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use vita_link::command::{Command, UsbMode};
@@ -447,6 +447,66 @@ fn gives_up_on_a_deaf_console() {
 		Err(Error::Disconnected(why)) if why.contains("does not answer")
 	));
 	assert!(started.elapsed() < Duration::from_secs(3));
+}
+
+/// A port that nobody reads, with room for so many bytes.
+struct Unread {
+	room: usize,
+	unsent: Arc<AtomicUsize>,
+	discards: Arc<AtomicUsize>,
+}
+
+impl Read for Unread {
+	fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+		std::thread::sleep(Duration::from_millis(1));
+		Err(ErrorKind::TimedOut.into())
+	}
+}
+
+impl Write for Unread {
+	fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+		if self.unsent.load(Ordering::Relaxed) + data.len() > self.room {
+			std::thread::sleep(Duration::from_millis(1));
+			return Err(ErrorKind::TimedOut.into());
+		}
+		self.unsent.fetch_add(data.len(), Ordering::Relaxed);
+		Ok(data.len())
+	}
+
+	fn flush(&mut self) -> std::io::Result<()> {
+		Ok(())
+	}
+}
+
+impl Pipe for Unread {
+	fn set_timeout(&mut self, _: Duration) -> std::io::Result<()> {
+		Ok(())
+	}
+
+	fn discard_output(&mut self) {
+		self.unsent.store(0, Ordering::Relaxed);
+		self.discards.fetch_add(1, Ordering::Relaxed);
+	}
+}
+
+/// A full port must not take the time of the next pings, and nothing may be left in it: Linux waits for that.
+#[test]
+fn gives_up_on_a_port_that_nobody_reads() {
+	for room in [0, 1024] {
+		let (unsent, discards) = <(Arc<AtomicUsize>, Arc<AtomicUsize>)>::default();
+		let port = Unread {
+			room,
+			unsent: Arc::clone(&unsent),
+			discards: Arc::clone(&discards),
+		};
+		assert!(matches!(
+			Usb::over(Box::new(port), &address(), 10),
+			Err(Error::Disconnected(why)) if why.contains("does not answer")
+		));
+		let discards = discards.load(Ordering::Relaxed);
+		assert!(discards > 3, "{room}: only {discards} pings");
+		assert_eq!(unsent.load(Ordering::Relaxed), 0, "{room}");
+	}
 }
 
 /// A device that never stops sending.

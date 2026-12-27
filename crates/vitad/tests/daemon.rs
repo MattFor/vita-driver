@@ -19,7 +19,7 @@ use serde_json::json;
 use vita_link::command::{Button, Input};
 use vita_link::sim::State;
 use vita_link::usb::Usb;
-use vita_link::{Access, Command, Device, Error, Link, Progress, Result, Vita, WriteOptions};
+use vita_link::{Access, Cancel, Command, Device, Error, Link, Progress, Result, Vita, WriteOptions};
 use vitad::Client;
 #[cfg(target_os = "linux")]
 use vitad::daemon::Drives;
@@ -813,9 +813,42 @@ impl Bus for Cable {
 		Ok(vec![USB.into()])
 	}
 
-	fn open(&self, address: &str) -> Result<Box<dyn Vita>> {
+	fn open(&self, address: &str, _: Option<Cancel>) -> Result<Box<dyn Vita>> {
 		Ok(Box::new(Device::new(Usb::over(self.0.host(), address, self.1)?)))
 	}
+}
+
+/// A port whose console never answers. Tells whether a try to connect began and ended.
+struct Silent(Arc<AtomicBool>, Arc<AtomicBool>);
+
+impl Bus for Silent {
+	fn ports(&self) -> Result<Vec<String>> {
+		Ok(vec![USB.into()])
+	}
+
+	fn open(&self, _: &str, cancel: Option<Cancel>) -> Result<Box<dyn Vita>> {
+		self.0.store(true, Ordering::SeqCst);
+		while !cancel.as_ref().unwrap()() {
+			thread::sleep(ms(5));
+		}
+		self.1.store(true, Ordering::SeqCst);
+		Err(Error::Cancelled)
+	}
+}
+
+#[test]
+fn a_port_that_never_answers_holds_neither_a_client_nor_the_end() {
+	let dir = common::Dir::new();
+	let (began, ended) = <(Arc<AtomicBool>, Arc<AtomicBool>)>::default();
+	let bus = Silent(Arc::clone(&began), Arc::clone(&ended));
+	let daemon = Daemon::start(Config::new(dir.0.join("vitad")), Box::new(bus)).unwrap();
+	soon("it connects", || began.load(Ordering::SeqCst));
+	let since = Instant::now();
+	let cancel: Cancel = Arc::new(move || since.elapsed() > ms(50));
+	let client = Client::open_with(&daemon.socket(), None, Some(cancel));
+	assert!(matches!(client, Err(Error::Cancelled)));
+	drop(daemon);
+	assert!(ended.load(Ordering::SeqCst));
 }
 
 impl Cabled {

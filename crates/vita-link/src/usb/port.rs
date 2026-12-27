@@ -173,6 +173,10 @@ impl Pipe for SerialPort {
 		self.set_read_timeout(limit)?;
 		self.set_write_timeout(limit)
 	}
+
+	fn discard_output(&mut self) {
+		let _ = self.discard_output_buffer();
+	}
 }
 
 #[cfg(test)]

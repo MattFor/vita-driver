@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- For programs that use the libraries: `Usb::open_with` in `vita-link` and `connect_with` in `vitad`. They take a check
+  that ends the wait for a console on USB that does not answer.
+
+### Fixed
+
+- `vita` and `vitad` on Linux: with a console on USB that does not answer, the end of the program took up to 30 s more.
+  Now it takes less than a second.
+- The wait for such a console is over after 25 s. Before, it could take 45 s.
+
 ## [1.0.1] - 00:14 CET 27-12-2026
 
 ### Fixed
