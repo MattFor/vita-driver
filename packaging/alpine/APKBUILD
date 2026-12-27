@@ -32,5 +32,5 @@ package() {
 }
 
 sha512sums="
-ea509909abbb7deeb47416d5b19133eea8a338b1ed604a0e595015a76d836796d5f8faea59fcf8e359485a358dc7f0813b0bd105a9b9f54ee1274082c1b3e1cd  vita-driver-1.0.1.tar.gz
+65e830c5f7793efb72789f1fac399d3e8e557b50f9cf859bbac350756b027eda7ae395dbbe56d71cc2ecfee3ce59aa668b4babae98dc7c33e6cf0d4b51207fe7  vita-driver-1.1.0.tar.gz
 "
