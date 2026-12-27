@@ -26,14 +26,14 @@ sim = ["vita-link/sim"]
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-vita-link = { path = "../vita-link", version = "1.0.1", features = ["serde"] }
+vita-link = { path = "../vita-link", version = "1.1.0", features = ["serde"] }
 
 [target."cfg(unix)".dependencies]
 env_logger = { version = "0.11", optional = true, default-features = false }
 nix = { version = "0.32", default-features = false, features = ["fs", "poll", "signal", "socket", "user"] }
 
 [target."cfg(target_os = \"linux\")".dependencies]
-vita-fs = { path = "../vita-fs", version = "1.0.1", optional = true }
+vita-fs = { path = "../vita-fs", version = "1.1.0", optional = true }
 
 [dev-dependencies]
 # The tests of the daemon use the simulated console.

@@ -1,6 +1,6 @@
 # Maintainer: MattFor <mattfor@relaxy.xyz>
 pkgname=vita-driver
-pkgver=1.0.1
+pkgver=1.1.0
 pkgrel=1
 pkgdesc='Drive, command line and daemon for a modded PlayStation Vita'
 arch=(x86_64 aarch64)

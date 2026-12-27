@@ -723,7 +723,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "vita-driver-cli"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "clap",
  "clap_complete",
@@ -741,7 +741,7 @@ dependencies = [
 
 [[package]]
 name = "vita-formats"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "addr2line",
  "flate2",
@@ -754,7 +754,7 @@ dependencies = [
 
 [[package]]
 name = "vita-fs"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "fuser",
  "libc",
@@ -765,7 +765,7 @@ dependencies = [
 
 [[package]]
 name = "vita-link"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "futures-core",
  "nusb",
@@ -778,7 +778,7 @@ dependencies = [
 
 [[package]]
 name = "vitad"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "env_logger",
  "log",

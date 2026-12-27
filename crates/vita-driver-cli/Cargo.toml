@@ -36,9 +36,9 @@ clap_mangen = "0.3"
 nusb = "0.2.10"
 serde_json = "1"
 signal-hook = { version = "0.4", default-features = false }
-vita-formats = { path = "../vita-formats", version = "1.0.1", features = ["install"] }
-vita-link = { path = "../vita-link", version = "1.0.1", features = ["serde"] }
-vitad = { path = "../vitad", version = "1.0.1", default-features = false }
+vita-formats = { path = "../vita-formats", version = "1.1.0", features = ["install"] }
+vita-link = { path = "../vita-link", version = "1.1.0", features = ["serde"] }
+vitad = { path = "../vitad", version = "1.1.0", default-features = false }
 
 [target.'cfg(unix)'.dev-dependencies]
 # The packages and dumps of the tests are made by vita-formats' own test helpers, which need these two.
