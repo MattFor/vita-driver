@@ -26,7 +26,7 @@ applications and USB ran only with a simulated console. Keep a copy of every imp
 - `vita crash` explains a crash dump, `vita check-config` finds mistakes in taiHEN's `config.txt`.
 - The daemon `vitad` holds the connection, so the drive, `vita` and other programs can use the console by turns.
 
-PlayStation and PS Vita are trademarks of Sony Interactive Entertainment Inc. This project is not affiliated with or
+PlayStation and PS Vita are trademarks of [Sony Interactive Entertainment](https://sonyinteractive.com/en/) Inc. This project is not affiliated with or
 endorsed by Sony.
 
 ## Requirements
@@ -87,7 +87,7 @@ Reports from real consoles help most at the moment; see [CONTRIBUTING.md](CONTRI
 
 MIT, see [LICENSE](LICENSE). By [MattFor](https://github.com/MattFor).
 
-VitaCompanion (MIT) does the work on the console and is not part of this repo. The names of the error codes come from
+[VitaCompanion](https://github.com/devnoname120/vitacompanion) (MIT) does the work on the console and is not part of this repo. The names of the error codes come from
 [vita-headers](https://github.com/vitasdk/vita-headers) (MIT). The checks of packages follow the file layouts of
 [vita-toolchain](https://github.com/vitasdk/vita-toolchain) (MIT), and those of `config.txt` follow
 [taihen-parser](https://github.com/DaveeFTW/taihen-parser) (MIT).
