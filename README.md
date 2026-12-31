@@ -9,12 +9,12 @@
 
 Drive, command line and daemon for a modded PlayStation Vita, over USB or Wi-Fi.
 
-![The command vita: files, a refused system file, and a crash with its source lines](docs/images/showcase.png)
+![The command vita solves the first level of Baba Is You on a real PS Vita: each command in the terminal presses a button of the console](docs/images/level.webp)
 
 Commands with examples: [vita.mattfor.com](https://vita.mattfor.com/command-line/)
 
-**Tried on one real console, from Linux over Wi-Fi: files, input, screenshots and the drive.** Packages, the start of
-applications and USB ran only with a simulated console. Keep a copy of every important file.
+**Tried on one real console, from Linux over Wi-Fi: files, input, screenshots, the drive and the start of applications.**
+Packages and USB ran only with a simulated console. Keep a copy of every important file.
 
 ## Features
 
